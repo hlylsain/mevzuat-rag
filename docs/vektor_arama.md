@@ -1,0 +1,3 @@
+1-Baselineda verdiğimiz sorurları tekrar verdiğimizde 6/9 oranında soruları doğru bilmekte. 
+2-Numara sorularında model halen başarısız çünkü buradaki temel sorun embeddingin sayıları anlayamaması.
+3-Soru 5 teki kelime boşluğunun sebebi ise aslında hukuk dilinden kaynaklı bir sorun. Model internet kelimesini görünce mesafeli sözleşme ve cayma bedelini çıkarmış fakat bunlar ve bilgisayar arasındaki bağlantıyı kuramamış.
