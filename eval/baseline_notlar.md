@@ -1,0 +1,2 @@
+"BU DOSYA MEVZUAT ÜZERİNE YERELDE ÇALIŞMAYI HEDEFLEYEN BİR YAPAY ZEKA MODELİ ÜZERİNDE YAPILAN BASELİNE KONUŞMASI SONUCU ÜRETİLEN BİR NOT DOSYASIDIR."
+Model genel olarak verdiğimiz 10 soruya da yanlış cevap vermiştir. Burada sadece 4 ve 5. soruların bir kısmına doğru cevap vermiştir. Onun dışında bilgilerin geneli uydurma ve halisünasyon içermektedir. Bu noktadan projenin genel motivasyonu ortaya çıkmaktadır.

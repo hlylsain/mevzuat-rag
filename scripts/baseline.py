@@ -57,7 +57,7 @@ def sor(soru: str) -> tuple[str, float]:
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": soru},
         ],
-        options={"temperature": 0},
+        options={"temperature": 0, "num_predict": 1024, "repeat_penalty": 1.1},
         think=False,
     )
     sure = time.time() - baslangic
