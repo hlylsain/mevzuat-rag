@@ -1,17 +1,18 @@
 """
-Vektör aramasını dener.
+Arama yöntemlerini dener ve karşılaştırır.
 
 Kullanım (proje klasöründen, önce indeks_olustur.py çalışmış olmalı):
-    python scripts/ara.py                          # baseline sorularıyla test
-    python scripts/ara.py "kiracı kirayı ödemezse"  # kendi sorunla arama
+    python scripts/ara.py                          # tüm yöntemleri baseline sorularıyla karşılaştır
+    python scripts/ara.py "kiracı kirayı ödemezse"  # kendi sorunla arama (hibrit+atif)
 """
 
 import sys
 
+from arama import AramaMotoru
 from baseline import SORULAR
-from ortak import embed, koleksiyon_ac, mesafeden_benzerlige
 
-K = 5  # kaç sonuç getirilecek
+K = 5
+YONTEMLER = ["vektor", "bm25", "hibrit", "hibrit+atif"]
 
 # Her baseline sorusunun cevabının bulunduğu madde(ler)
 BEKLENEN = {
@@ -28,59 +29,63 @@ BEKLENEN = {
 }
 
 
-def ara(koleksiyon, soru: str, k: int = K) -> list[dict]:
-    """Soruya en yakın k parçayı döndürür (mülga maddeler hariç)."""
-    vektor = embed([soru])[0]
-    sonuc = koleksiyon.query(
-        query_embeddings=[vektor],
-        n_results=k,
-        where={"mulga": False},
-    )
-    return [
-        {
-            "id": sonuc["ids"][0][j],
-            "baslik": sonuc["metadatas"][0][j]["madde_basligi"],
-            "benzerlik": mesafeden_benzerlige(sonuc["distances"][0][j]),
-            "metin": sonuc["documents"][0][j],
-        }
-        for j in range(len(sonuc["ids"][0]))
-    ]
+def sira_bul(idler: list[str], beklenen: list[str]) -> int | None:
+    """Beklenen maddelerden ilkinin kaçıncı sırada olduğunu döndürür (yoksa None)."""
+    for sira, parca_id in enumerate(idler, start=1):
+        if parca_id in beklenen:
+            return sira
+    return None
 
 
-def sonuclari_yazdir(sonuclar: list[dict], beklenen: list[str] | None = None):
-    for sira, s in enumerate(sonuclar, start=1):
-        isaret = "★" if beklenen and s["id"] in beklenen else " "
-        print(f"  {isaret} {sira}. {s['id']:12} {s['benzerlik']:.3f}  {s['baslik'][:45]}")
+def serbest_arama(motor: AramaMotoru, soru: str):
+    sonuc = motor.ara(soru)
+    print(f"Soru: {soru}\n")
+    if sonuc["atif"]:
+        durum = "VAR" if sonuc["atif_var_mi"] else "YOK, böyle bir madde bulunamadı"
+        print(f"Atıf yakalandı: {sonuc['atif']} → {durum}\n")
+    for sira, parca_id in enumerate(sonuc["idler"], start=1):
+        p = motor.sozluk[parca_id]
+        print(f"  {sira}. {parca_id:12} {p['madde_basligi'][:50]}")
+
+
+def karsilastir(motor: AramaMotoru):
+    # Tablo başlığı
+    print(f"{'Soru':<6}" + "".join(f"{y:>14}" for y in YONTEMLER))
+    print("-" * (6 + 14 * len(YONTEMLER)))
+
+    bulunan = {y: 0 for y in YONTEMLER}
+    mrr = {y: 0.0 for y in YONTEMLER}
+    test_edilen = 0
+
+    for kayit in SORULAR:
+        beklenen = BEKLENEN[kayit["id"]]
+        satir = f"{kayit['id']:<6}"
+        for yontem in YONTEMLER:
+            sonuc = motor.ara(kayit["soru"], yontem, K)
+            if not beklenen:
+                hucre = "atıf yok!" if sonuc["atif_var_mi"] is False else "-"
+            else:
+                sira = sira_bul(sonuc["idler"], beklenen)
+                hucre = f"{sira}." if sira else "✗"
+                if sira:
+                    bulunan[yontem] += 1
+                    mrr[yontem] += 1 / sira
+            satir += f"{hucre:>14}"
+        if beklenen:
+            test_edilen += 1
+        print(satir)
+
+    print("-" * (6 + 14 * len(YONTEMLER)))
+    print(f"{'R@5':<6}" + "".join(f"{f'{bulunan[y]}/{test_edilen}':>14}" for y in YONTEMLER))
+    print(f"{'MRR':<6}" + "".join(f"{mrr[y] / test_edilen:>14.2f}" for y in YONTEMLER))
 
 
 def main():
-    koleksiyon = koleksiyon_ac()
-
-    # Kendi sorunla arama
+    motor = AramaMotoru()
     if len(sys.argv) > 1:
-        soru = " ".join(sys.argv[1:])
-        print(f"Soru: {soru}\n")
-        sonuclar = ara(koleksiyon, soru)
-        sonuclari_yazdir(sonuclar)
-        print(f"\nEn yakın parçanın başı:\n{sonuclar[0]['metin'][:400]}")
-        return
-
-    # Baseline sorularıyla test
-    bulunan = 0
-    test_edilen = 0
-    for kayit in SORULAR:
-        beklenen = BEKLENEN[kayit["id"]]
-        sonuclar = ara(koleksiyon, kayit["soru"])
-        print(f"\n[{kayit['id']}] {kayit['soru']}")
-        print(f"  Beklenen: {beklenen or 'yok (tuzak)'}")
-        sonuclari_yazdir(sonuclar, beklenen)
-
-        if beklenen:
-            test_edilen += 1
-            if any(s["id"] in beklenen for s in sonuclar):
-                bulunan += 1
-
-    print(f"\n=== Recall@{K}: {bulunan}/{test_edilen} ===")
+        serbest_arama(motor, " ".join(sys.argv[1:]))
+    else:
+        karsilastir(motor)
 
 
 if __name__ == "__main__":
